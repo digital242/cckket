@@ -1,33 +1,31 @@
-/* File downloads: CSV, XLSX, PDF, photo ZIP and receipt image, all made on the phone. */
-function download(blob, name) {
-  const a = document.createElement('a');
-  a.href = URL.createObjectURL(blob); a.download = name;
-  document.body.append(a); a.click(); a.remove();
-  setTimeout(() => URL.revokeObjectURL(a.href), 30000);
-}
+/* Excel, CSV, PDF and ZIP files, written without extra packages. */
+import { FEE } from './config.js';
+import { STATUS } from './players.js';
 
 /* Routine export fields. Aadhaar numbers and photos are deliberately absent. */
+const PAY = { none: 'Not paid', pending: 'Pending', failed: 'Failed', paid: 'Paid' }, KYC = { none: 'Not started', pending: 'Not finished', failed: 'Failed', verified: 'Verified' };
 const EXPORT_COLS = [
-  ['Player ID', (p) => p.id, 62], ['Full name', (p) => p.name, 82], ['Date of birth', (p) => p.dob, 54],
-  ['Contact', (p) => p.contact, 50], ['Email', (p) => p.email, 86], ['Category', (p) => p.category, 52],
-  ['Registered', (p) => localDay(p.created), 48], ['Payment', (p) => PAY[p.pay.status][0], 38],
-  ['Amount (INR)', (p) => (p.pay.status === 'paid' ? FEE : ''), 48], ['Txn reference', (p) => p.pay.ref || '', 66],
-  ['Verification', (p) => KYC[p.kyc.status][0], 50], ['Application status', (p) => STATUS[statusOf(p)][0], 100],
+  ['Player ID', (r) => r.code, 62], ['Full name', (r) => r.name, 82], ['Date of birth', (r) => r.dob || '', 54],
+  ['Contact', (r) => r.contact, 50], ['Email', (r) => r.email || '', 86], ['Category', (r) => r.category, 52],
+  ['Registered', (r) => istDay(r.created), 48], ['Payment', (r) => PAY[r.pay_status], 38],
+  ['Amount (INR)', (r) => (r.pay_status === 'paid' ? FEE : ''), 48], ['Txn reference', (r) => r.pay_ref || '', 66],
+  ['Verification', (r) => KYC[r.kyc_status], 50], ['Application status', (r) => STATUS[r.status], 100],
 ];
-const exportRows = (players) => [EXPORT_COLS.map((c) => c[0]), ...players.map((p) => EXPORT_COLS.map((c) => c[1](p)))];
+export const istDay = (t) => new Date(+t).toLocaleDateString('en-CA', { timeZone: 'Asia/Kolkata' });
+export const exportRows = (list) => [EXPORT_COLS.map((c) => c[0]), ...list.map((r) => EXPORT_COLS.map((c) => c[1](r)))];
 
-function toCsv(rows) {
+export function toCsv(rows) {
   const cell = (v) => {
     v = String(v);
     if (/^[=+\-@\t\r]/.test(v)) v = "'" + v; // stop spreadsheet apps running typed-in formulas
     return /[",\n\r]/.test(v) ? `"${v.replace(/"/g, '""')}"` : v;
   };
-  return new Blob(['\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv' });
+  return Buffer.from('\ufeff' + rows.map((r) => r.map(cell).join(',')).join('\r\n'));
 }
 
 const crcTable = Array.from({ length: 256 }, (_, n) => { for (let k = 0; k < 8; k++) n = n & 1 ? 0xEDB88320 ^ (n >>> 1) : n >>> 1; return n >>> 0; });
 const crc32 = (b) => { let c = ~0; for (const x of b) c = crcTable[(c ^ x) & 255] ^ (c >>> 8); return ~c >>> 0; };
-function zip(files, type = 'application/zip') { // [name, string | Uint8Array], stored without compression
+export function zip(files) { // [name, string | Uint8Array], stored without compression
   const enc = new TextEncoder(), parts = [], central = [];
   let offset = 0, centralSize = 0;
   for (const [name, content] of files) {
@@ -44,10 +42,10 @@ function zip(files, type = 'application/zip') { // [name, string | Uint8Array], 
   const end = new DataView(new ArrayBuffer(22));
   end.setUint32(0, 0x06054b50, true); end.setUint16(8, files.length, true); end.setUint16(10, files.length, true);
   end.setUint32(12, centralSize, true); end.setUint32(16, offset, true);
-  return new Blob([...parts, ...central, end.buffer], { type });
+  return Buffer.concat([...parts, ...central, end].map((x) => (x.buffer ? Buffer.from(x.buffer, x.byteOffset, x.byteLength) : Buffer.from(x))));
 }
 
-function toXlsx(rows) {
+export function toXlsx(rows) {
   const x = (v) => String(v).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
   const cell = (v, c, r) => { const at = String.fromCharCode(65 + c) + (r + 1); return typeof v === 'number' ? `<c r="${at}"><v>${v}</v></c>` : `<c r="${at}" t="inlineStr"><is><t>${x(v)}</t></is></c>`; };
   const head = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>', M = 'http://schemas.openxmlformats.org/', R = M + 'officeDocument/2006/relationships';
@@ -57,10 +55,10 @@ function toXlsx(rows) {
     ['xl/workbook.xml', `${head}<workbook xmlns="${M}spreadsheetml/2006/main" xmlns:r="${R}"><sheets><sheet name="Players" sheetId="1" r:id="rId1"/></sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels', `${head}<Relationships xmlns="${M}package/2006/relationships"><Relationship Id="rId1" Type="${R}/worksheet" Target="worksheets/sheet1.xml"/></Relationships>`],
     ['xl/worksheets/sheet1.xml', `${head}<worksheet xmlns="${M}spreadsheetml/2006/main"><sheetViews><sheetView workbookViewId="0"><pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/></sheetView></sheetViews><cols>${EXPORT_COLS.map((c, i) => `<col min="${i + 1}" max="${i + 1}" width="${Math.round(c[2] / 3.8)}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r, ri) => `<row r="${ri + 1}">${r.map((v, ci) => cell(v, ci, ri)).join('')}</row>`).join('')}</sheetData></worksheet>`],
-  ], 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet');
+  ]);
 }
 
-function toPdf(rows, title) { // A4 landscape table in Helvetica
+export function toPdf(rows, title) { // A4 landscape table in Helvetica
   const clean = (s) => String(s).replace(/[‘’]/g, "'").replace(/₹/g, 'Rs ').replace(/[^\x20-\x7e\xa0-\xff]/g, '?');
   const lit = (s) => '(' + s.replace(/[\\()]/g, '\\$&') + ')';
   const fit = (s, w) => { s = clean(s); const max = Math.floor(w / 3.45); return s.length > max ? s.slice(0, max - 2) + '..' : s; };
@@ -82,46 +80,6 @@ function toPdf(rows, title) { // A4 landscape table in Helvetica
   objs.forEach((o, i) => { at.push(out.length); out += `${i + 1} 0 obj\n${o}\nendobj\n`; });
   const xref = out.length;
   out += `xref\n0 ${objs.length + 1}\n0000000000 65535 f \n${at.map((a) => String(a).padStart(10, '0') + ' 00000 n \n').join('')}trailer\n<</Size ${objs.length + 1}/Root 1 0 R>>\nstartxref\n${xref}\n%%EOF`;
-  return new Blob([Uint8Array.from(out, (c) => c.charCodeAt(0))], { type: 'application/pdf' });
+  return Buffer.from(out, 'latin1');
 }
 
-function photoZip(players) {
-  return zip(players.filter((p) => p.photo).map((p) => {
-    const [head, body] = [p.photo.slice(0, p.photo.indexOf(',')), p.photo.slice(p.photo.indexOf(',') + 1)];
-    return head.includes('base64') ? [p.id + '.jpg', Uint8Array.from(atob(body), (c) => c.charCodeAt(0))] : [p.id + '.svg', decodeURIComponent(body)];
-  }));
-}
-
-/* Shrink to a 4:5 portrait so uploads stay quick on mobile data. */
-async function readPhoto(file) {
-  const url = URL.createObjectURL(file);
-  try {
-    const img = new Image(); img.src = url; await img.decode();
-    if (Math.min(img.naturalWidth, img.naturalHeight) < 240) throw new Error('small');
-    const w = Math.min(img.naturalWidth, img.naturalHeight * 0.8), h = w * 1.25;
-    const c = document.createElement('canvas'); c.width = 480; c.height = 600;
-    c.getContext('2d').drawImage(img, (img.naturalWidth - w) / 2, (img.naturalHeight - h) * 0.35, w, h, 0, 0, 480, 600);
-    return c.toDataURL('image/jpeg', 0.82);
-  } finally { URL.revokeObjectURL(url); }
-}
-
-const receiptLines = (p) => [['Receipt for', p.name], ['Player ID', p.id], ['Category', p.category], ['Paid on', fmtTime(p.pay.at)], ['Paid by', 'UPI'], ['Transaction reference', p.pay.ref]];
-async function receiptImage(p) {
-  await Promise.all(['800 60px "Anek Latin"', '500 40px "Anek Latin"'].map((f) => document.fonts.load(f, 'A₹'))).catch(() => {});
-  const draw = (logo) => {
-    const c = document.createElement('canvas'); c.width = 1080; c.height = 1360;
-    const g = c.getContext('2d');
-    const t = (s, x, y, font, col, align = 'left') => { g.font = font + ' "Anek Latin", sans-serif'; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y, 940); };
-    g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, 1360);
-    g.fillStyle = '#1146B4'; g.fillRect(0, 0, 1080, 290);
-    if (logo) g.drawImage(logo, 70, 64, 128, 161);
-    t('Kalaniketan Cricket Club', logo ? 236 : 70, 145, '800 62px', '#fff');
-    t('Registration fee receipt', logo ? 236 : 70, 205, '500 40px', '#D5E1F5');
-    t(`₹${FEE}.00`, 70, 450, '800 130px', '#0A1730'); t('Paid', 1010, 440, '700 60px', '#1B7F4B', 'right');
-    receiptLines(p).forEach(([k, v], i) => { const y = 575 + i * 108; g.fillStyle = '#D3DDED'; g.fillRect(70, y - 62, 940, 2); t(k, 70, y + 6, '500 36px', '#4A5A78'); t(v, 1010, y + 6, '700 40px', '#0A1730', 'right'); });
-    t('Sample from the test version. No money was paid.', 70, 1270, '500 32px', '#4A5A78');
-    return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'));
-  };
-  const logo = new Image(); logo.src = 'assets/logo.png';
-  try { await logo.decode(); return await draw(logo); } catch { return draw(null); } // opened straight from disk, browsers block the logo
-}

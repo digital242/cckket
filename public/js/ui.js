@@ -32,7 +32,7 @@ const over = (done, current) => `<div class="over" role="img" aria-label="${done
 const chip = ([label, tone]) => `<span class="chip ${tone}">${label}</span>`;
 const btn = (label, attrs = '', kind = '') => `<button type="button" class="btn ${kind}" ${attrs}>${label}</button>`;
 const link = (label, href, kind = '') => `<a class="btn ${kind}" href="${href}">${label}</a>`;
-const testNote = (text) => `<p class="test"><b>Test version.</b> ${text}</p>`;
+const testNote = (text) => !(CONFIG.payTest || CONFIG.kycTest || CONFIG.sandbox) ? '' : `<p class="test"><b>Test version.</b> ${text}</p>`;
 const rows = (list) => `<dl class="rows">${list.filter(Boolean).map(([k, v]) => `<div><dt>${k}</dt><dd>${v || '<span class="muted">Not added</span>'}</dd></div>`).join('')}</dl>`;
 const empty = (title, text) => `<div class="empty"><h2>${title}</h2><p>${text}</p></div>`;
 
@@ -105,5 +105,5 @@ const go = (route, replace) => { const h = '#/' + route; if (location.hash === h
 
 const pages = {}, act = {}, forms = {}; // screens, tap handlers and form handlers, filled in by player.js and admin.js
 act.closeSheet = closeSheet;
-act.undo = () => { undoFn?.(); toast('Undone'); render(); };
+act.undo = async () => { const f = undoFn; undoFn = null; if (f) { await f(); toast('Undone'); await render(true); } };
 act.peek = (el) => { const i = el.previousElementSibling, show = i.type === 'password'; i.type = show ? 'text' : 'password'; el.textContent = show ? 'Hide' : 'Show'; el.setAttribute('aria-pressed', show); };

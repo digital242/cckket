@@ -1,43 +1,66 @@
-# Kalaniketan Cricket Club: phone app
+# Kalaniketan Cricket Club: player registration
 
-Player registration and club admin, designed for phones only. On a wider screen it stays a phone-width column.
+A phone-only web app for players and club admins, with a Node.js server and a MySQL database.
 
-Plain HTML, CSS and JavaScript, with no build step and no dependencies. Serve the folder with any static web server:
+## Run it on your computer
 
-```bash
-python3 -m http.server 8000
-```
-
-To make one self-contained HTML file (`dist/kalaniketan-cricket-club.html`):
+Needs Node.js 20 or newer and MySQL 8 or MariaDB 10.6+, with an empty database.
 
 ```bash
-node tools/bundle.mjs
+npm install
 ```
 
-## Sample logins
+```bash
+cp .env.example .env
+```
 
-| | Login | Password | 2FA code |
-|---|---|---|---|
-| Player | 9820112233 | password123 | |
-| Admin | admin@kalaniketanclub.in | admin123 | 654321 |
+Fill in the database details, `APP_KEY` and `SETUP_TOKEN` in `.env`, then add sample players (optional) and start:
 
-## This is a test version: do not take real registrations with it
+```bash
+npm run seed
+```
 
-Data, including passwords, sits unprotected in the browser on one phone. The admin can only see players registered on that same phone. The Aadhaar check, payment confirmation and admin 2FA are simulated.
+```bash
+npm run dev
+```
 
-Before launch:
+Tables are created on first start. Make the first admin at `/#/admin/setup`, using `SETUP_TOKEN`.
 
-1. Move storage, logins (hashed passwords) and Player ID numbering to a backend. All data access is in `js/store.js`.
-2. Replace `verifyAadhaar()` with an authorised e-KYC provider, called from the server.
-3. Replace `gatewayResult()` with a payment gateway's signed webhook. Point the main pay button at `upiLink()` or the gateway.
-4. Add real admin accounts with TOTP, HTTPS, rate limiting and backups.
-5. Remove the sample data, the `testNote()` messages and the "sample" wording on receipts.
+Tests need a database user allowed to create `kcc_test`. **They erase that database each run.**
 
-The supplied QR pays a personal UPI account and has no fixed amount, so players type ₹350 themselves. A merchant QR from the gateway would fix both.
+```bash
+TEST_DB_USER=kcc TEST_DB_PASSWORD=kcc npm test
+```
+
+## Put it online
+
+1. Host it as a Node.js app: start command `npm start`, with a MySQL database (on Hostinger, `DB_HOST=127.0.0.1`).
+2. Set every variable in `.env.example` in the hosting panel, with `NODE_ENV=production` and an `https://` `BASE_URL`.
+3. For a preview site, leave both providers on `test` and set `ALLOW_TEST_PROVIDERS=yes`. Without that, production refuses to start with fake payments or fake Aadhaar checks.
+4. Create the admins, then remove `SETUP_TOKEN` and restart. To recover a lost authenticator, put it back and set the same email up again.
+5. Turn on daily database backups in the hosting panel, and keep `APP_KEY` somewhere safe. Without it, admins must be set up again.
+
+### Going live with Cashfree
+
+One Cashfree account covers both services, but each needs its own activation and keys.
+
+- **Payments:** set `PAY_PROVIDER=cashfree` and the `CASHFREE_PG_*` keys. Register the webhook `https://YOUR-SITE/api/webhooks/cashfree`, and whitelist the site's domain for checkout.
+- **Aadhaar:** ask Cashfree to activate Secure ID with DigiLocker, set `KYC_PROVIDER=cashfree` and the `CASHFREE_KYC_*` keys, and whitelist the server's IP address.
+- Try everything with `CASHFREE_ENV=sandbox` first, then switch to `production`.
+
+The Cashfree calls follow its published SDKs and pass tests against a stand-in. **They have not yet been run against Cashfree itself**, so do a full sandbox registration before launch.
+
+## How the important rules work
+
+- **Payment** is marked paid only after the server asks the gateway about the order and hears "paid, ₹350, INR". Webhooks must be signed, and only trigger that question. Missed webhooks are picked up every 5 minutes. Second payments are logged as `REFUND NEEDED`.
+- **Aadhaar** numbers never reach this app. DigiLocker returns a masked number; the last four digits, name and date of birth are used, and the photo and address are discarded.
+- **Steps** are enforced on the server, so none can be skipped. Details lock during review.
+- **Passwords** are hashed with bcrypt. Admins also need a one-time code. Repeated failures are slowed down.
+- **Admin actions and exports** go in the audit log. Exports never include Aadhaar digits.
 
 ## Files
 
-- `js/store.js`: data, statuses, business rules
-- `js/player.js`, `js/admin.js`: the screens
-- `js/files.js`: Excel, CSV, PDF, photo ZIP and receipt image
-- `js/ui.js`, `js/main.js`: shared pieces and routing
+- `server/app.js`: every web address the app answers, `server/players.js`: rules and statuses
+- `server/payments.js`, `server/kyc.js`, `server/providers.js`: payment and Aadhaar
+- `server/security.js`: sessions, passwords, 2FA, rate limits, `server/exports.js`: Excel, CSV, PDF
+- `public/`: the phone app
