@@ -1,5 +1,5 @@
 // Network first, so players always get the newest version; the cache is only for poor signal.
-const CACHE = 'kcc-2';
+const CACHE = 'kcc-3';
 self.addEventListener('install', () => self.skipWaiting());
 self.addEventListener('activate', (e) => e.waitUntil(
   caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== CACHE).map((k) => caches.delete(k)))).then(() => clients.claim())

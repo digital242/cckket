@@ -94,7 +94,7 @@ const addressErrors = (v) => ({
 views.photo = (p) => ['Your photo', 'Face the camera in good light. No cap, no sunglasses.', `
   <div class="photo-frame">${p.photo ? `<img src="${p.photo}" alt="Your player photo">` : '<svg viewBox="0 0 80 100" aria-hidden="true"><ellipse cx="40" cy="42" rx="17" ry="21"/><path d="M8 100c0-22 13-31 32-31s32 9 32 31"/></svg>'}</div>
   <p class="err center" id="photo-err" role="alert"></p>
-  <div class="two"><label class="btn line">${icon('camera')}Take photo<input type="file" accept="image/*" capture="user" data-photo></label><label class="btn line">${icon('image')}Choose photo<input type="file" accept="image/*" data-photo></label></div>
+  <div class="two"><label class="btn line">${icon('camera')}Take photo<input type="file" accept="image/*" capture="user" data-photo></label><label class="btn line">${icon('image')}Gallery<input type="file" accept="image/*" data-photo></label></div>
   <div class="dock">${btn('Save and continue', `data-act="photoNext" ${p.photo ? '' : 'disabled'}`)}</div>`];
 act.photoNext = saved;
 

@@ -21,19 +21,19 @@ async function readPhoto(file) {
 
 const receiptLines = (p) => [['Receipt for', p.name], ['Player ID', p.id], ['Category', p.category], ['Paid on', fmtTime(p.pay.at)], ['Paid by', 'UPI'], ['Transaction reference', p.pay.ref]];
 async function receiptImage(p) {
-  await Promise.all(['800 60px "Anek Latin"', '500 40px "Anek Latin"'].map((f) => document.fonts.load(f, 'A₹'))).catch(() => {});
+  await Promise.all(['700 60px "Club Arial"', '400 40px "Club Arial"'].map((f) => document.fonts.load(f, 'A₹'))).catch(() => {});
   const draw = (logo) => {
     const c = document.createElement('canvas'); c.width = 1080; c.height = 1360;
     const g = c.getContext('2d');
-    const t = (s, x, y, font, col, align = 'left') => { g.font = font + ' "Anek Latin", sans-serif'; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y, 940); };
+    const t = (s, x, y, font, col, align = 'left') => { g.font = font + ' "Club Arial", Arial, sans-serif'; g.fillStyle = col; g.textAlign = align; g.fillText(s, x, y, 940); };
     g.fillStyle = '#fff'; g.fillRect(0, 0, 1080, 1360);
-    g.fillStyle = '#1146B4'; g.fillRect(0, 0, 1080, 290);
+    const band = g.createLinearGradient(0, 0, 1080, 290); [[0, '#0B2F7E'], [.48, '#1146B4'], [.84, '#8A1C62'], [1, '#C8141C']].forEach((c) => band.addColorStop(...c)); g.fillStyle = band; g.fillRect(0, 0, 1080, 290);
     if (logo) g.drawImage(logo, 70, 64, 128, 161);
-    t('Kalaniketan Cricket Club', logo ? 236 : 70, 145, '800 62px', '#fff');
-    t('Registration fee receipt', logo ? 236 : 70, 205, '500 40px', '#D5E1F5');
-    t(`₹${FEE}.00`, 70, 450, '800 130px', '#0A1730'); t('Paid', 1010, 440, '700 60px', '#1B7F4B', 'right');
-    receiptLines(p).forEach(([k, v], i) => { const y = 575 + i * 108; g.fillStyle = '#D3DDED'; g.fillRect(70, y - 62, 940, 2); t(k, 70, y + 6, '500 36px', '#4A5A78'); t(v, 1010, y + 6, '700 40px', '#0A1730', 'right'); });
-    t(CONFIG.payTest || CONFIG.sandbox ? 'Sample from the test version. No money was paid.' : 'Confirmed by the payment gateway. Keep this for your records.', 70, 1270, '500 32px', '#4A5A78');
+    t('Kalaniketan Cricket Club', logo ? 236 : 70, 145, '700 55px', '#fff');
+    t('Registration fee receipt', logo ? 236 : 70, 205, '400 40px', '#D5E1F5');
+    t(`₹${FEE}.00`, 70, 450, '700 114px', '#0A1730'); t('Paid', 1010, 440, '700 60px', '#1B7F4B', 'right');
+    receiptLines(p).forEach(([k, v], i) => { const y = 575 + i * 108; g.fillStyle = '#D3DDED'; g.fillRect(70, y - 62, 940, 2); t(k, 70, y + 6, '400 36px', '#4A5A78'); t(v, 1010, y + 6, '700 40px', '#0A1730', 'right'); });
+    t(CONFIG.payTest || CONFIG.sandbox ? 'Sample from the test version. No money was paid.' : 'Confirmed by the payment gateway. Keep this for your records.', 70, 1270, '400 32px', '#4A5A78');
     return new Promise((ok, no) => c.toBlob((b) => (b ? ok(b) : no(new Error('blob'))), 'image/png'));
   };
   const logo = new Image(); logo.src = 'assets/logo.png';
