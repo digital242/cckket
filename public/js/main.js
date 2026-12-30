@@ -33,7 +33,7 @@ async function run(work, button, form) {
   working = true; const wait = setTimeout(() => button?.classList.add('busy'), 150);
   try { await work(); } catch (e) { failed(e, form); } finally { working = false; clearTimeout(wait); button?.classList.remove('busy'); }
 }
-addEventListener('hashchange', async () => { closeSheet(); await render(); $('h1[tabindex]')?.focus({ preventScroll: true }); });
+addEventListener('hashchange', async () => { closeSheet(); await render(); $('h1[tabindex]')?.focus({ preventScroll: true }); refresh(); });
 
 const INSTANT = new Set(['closeSheet', 'peek', 'quick', 'byCategory']);
 document.addEventListener('click', (e) => {

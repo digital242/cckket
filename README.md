@@ -50,6 +50,16 @@ One Cashfree account covers both services, but each needs its own activation and
 
 The Cashfree calls follow its published SDKs and pass tests against a stand-in. **They have not yet been run against Cashfree itself**, so do a full sandbox registration before launch.
 
+## Demo without a server
+
+`demo/` builds a copy of the phone app that keeps sample data on the phone and fakes the server. It is for showing the design, never for real registrations.
+
+```bash
+node demo/build.mjs OUT_DIR
+```
+
+Upload `OUT_DIR` to any static host such as Netlify. `demo/android/build.sh` wraps the same demo as an Android app.
+
 ## How the important rules work
 
 - **Payment** is marked paid only after the server asks the gateway about the order and hears "paid, ₹350, INR". Webhooks must be signed, and only trigger that question. Missed webhooks are picked up every 5 minutes. Second payments are logged as `REFUND NEEDED`.
