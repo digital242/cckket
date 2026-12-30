@@ -18,7 +18,7 @@ export function createApp() {
   app.use((req, res, next) => {
     res.set({
       'Content-Security-Policy': `default-src 'self'; script-src 'self' https://sdk.cashfree.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self' https://*.cashfree.com; frame-src https://*.cashfree.com; form-action 'self' https://*.cashfree.com; frame-ancestors 'none'; base-uri 'none'; object-src 'none'`,
-      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...(config.prod && { 'Strict-Transport-Security': 'max-age=31536000' }),
+      'X-Content-Type-Options': 'nosniff', 'Referrer-Policy': 'same-origin', ...((config.payProvider === 'test' || config.kycProvider === 'test') && { 'X-Robots-Tag': 'noindex' }), ...(config.prod && { 'Strict-Transport-Security': 'max-age=31536000' }),
     });
     next();
   });
